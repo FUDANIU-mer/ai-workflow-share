@@ -1,0 +1,39 @@
+name: Publish interactive demo
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download and verify the static site
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download site-2055.3 --repo "$GITHUB_REPOSITORY" --pattern static-site.zip --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo 'c9c0ca6589fdfc55c3316d74a199a4bbfeca98a6a1c1e389cdd1753806aa3ed8  static-site.zip' | sha256sum -c -
+          python3 -c 'from zipfile import ZipFile; ZipFile("static-site.zip", metadata_encoding="utf-8").extractall()'
+          test -s site/index.html
+          test -s 'site/r/2055.3/downloads/同事复用模板.zip'
+          test -s 'site/r/2055.3/downloads/工作流指令手册.md'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+      - uses: actions/deploy-pages@v4
+        id: deployment
